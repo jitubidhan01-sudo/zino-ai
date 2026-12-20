@@ -1,0 +1,1558 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZINO AI — Personal Voice Assistant</title>
+    <!-- Dynamic Favicon Placeholder -->
+    <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Orbitron for Sci-Fi HUD feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp UI icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        tech: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        zino: {
+                            bg: '#020a06',
+                            panel: 'rgba(6, 22, 14, 0.78)',
+                            neon: '#22c55e',
+                            bright: '#4ade80',
+                            emerald: '#10b981',
+                            cyber: '#00ff88'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Cyber-Emerald & Neon-Green HUD Aesthetics */
+        body {
+            background-color: #020a06;
+            background-image: 
+                radial-gradient(circle at 50% 18%, rgba(34, 197, 94, 0.16) 0%, transparent 55%),
+                radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+                linear-gradient(rgba(34, 197, 94, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 197, 94, 0.035) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 26px 26px, 26px 26px;
+            color: #ecfdf5;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass-panel {
+            background: rgba(5, 18, 12, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(34, 197, 94, 0.22);
+        }
+
+        .hud-glow {
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.28), inset 0 0 10px rgba(34, 197, 94, 0.12);
+        }
+
+        /* Custom thin scrollbar for chat */
+        .chat-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: rgba(74, 222, 128, 0.28);
+            border-radius: 9999px;
+        }
+
+        /* Hide scrollbar for quick chips */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Mascot breathing & active animations inside the Orb */
+        @keyframes mascot-float {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-3px) scale(1.03); }
+        }
+        @keyframes mascot-pulse-active {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(74, 222, 128, 0.7)); }
+            50% { transform: scale(1.09); filter: drop-shadow(0 0 20px rgba(0, 255, 136, 0.95)); }
+        }
+        @keyframes mascot-think {
+            0%, 100% { transform: rotate(-4deg) scale(1.02); }
+            50% { transform: rotate(4deg) scale(1.06); }
+        }
+
+        .mascot-idle {
+            animation: mascot-float 3.2s ease-in-out infinite;
+        }
+        .mascot-listening, .mascot-speaking {
+            animation: mascot-pulse-active 0.9s ease-in-out infinite;
+        }
+        .mascot-thinking {
+            animation: mascot-think 0.7s ease-in-out infinite;
+        }
+
+        .mic-active {
+            animation: mic-pulse 1.2s infinite ease-in-out;
+        }
+        @keyframes mic-pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.75); }
+            50% { box-shadow: 0 0 0 14px rgba(74, 222, 128, 0); }
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col overflow-hidden select-none">
+
+    <!-- Hidden File Input for Uploading Custom PNG Logo from Gallery -->
+    <input type="file" id="logoFileInput" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+
+    <!-- ==================== TOP HUD STATUS BAR ==================== -->
+    <header class="glass-panel z-20 px-3 sm:px-5 py-2.5 flex items-center justify-between border-b border-emerald-500/25 shrink-0">
+        <!-- Left: Tappable ZINO Mascot Logo & Brand -->
+        <div class="flex items-center gap-2.5">
+            <button onclick="openLogoPicker()" title="Tap to upload custom ZINO logo"
+                class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-950/90 border border-emerald-400/50 hud-glow hover:border-green-300 active:scale-95 transition overflow-hidden group">
+                <div id="headerLogoSlot" class="w-9 h-9 flex items-center justify-center">
+                    <!-- ZINO SVG or Uploaded PNG injected here -->
+                </div>
+                <span class="absolute bottom-0 right-0 w-4 h-4 rounded-tl-md bg-emerald-500/90 text-slate-950 flex items-center justify-center text-[8px] opacity-85 group-hover:opacity-100">
+                    <i class="fa-solid fa-camera"></i>
+                </span>
+            </button>
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <h1 class="font-tech text-base sm:text-lg font-black tracking-wider bg-gradient-to-r from-green-300 via-emerald-400 to-lime-300 bg-clip-text text-transparent leading-tight drop-shadow-[0_0_8px_rgba(74,222,128,0.45)]">
+                        ZINO <span class="text-emerald-200 font-semibold text-xs sm:text-sm">AI</span>
+                    </h1>
+                </div>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                    <span id="onlineDot" class="w-2 h-2 rounded-full bg-green-400 shadow-[0_0_8px_#4ade80]"></span>
+                    <span id="connectionLabel" class="text-[10px] font-medium tracking-widest text-emerald-300/90 uppercase">ONLINE</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Controls (Upload/Reset Logo, Language, Voice TTS, Clear Chat, Settings) -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Reset Logo Button (visible only when custom logo is uploaded) -->
+            <button id="resetLogoBtn" onclick="resetLogoToDefault()" title="Reset to Default ZINO Logo"
+                class="hidden px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 active:scale-95 transition items-center gap-1">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span class="hidden sm:inline">Reset Logo</span>
+            </button>
+
+            <!-- Upload Logo Button -->
+            <button id="uploadLogoBtn" onclick="openLogoPicker()" title="Upload Custom Logo from Gallery"
+                class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/35 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1">
+                <i class="fa-solid fa-image text-green-400 text-xs"></i>
+                <span class="hidden sm:inline">Logo</span>
+            </button>
+
+            <!-- Language Toggle -->
+            <button id="langToggleBtn" onclick="toggleLanguage()" title="Switch Language"
+                class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/35 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-globe text-green-400 text-xs"></i>
+                <span id="langLabel">Hinglish</span>
+            </button>
+
+            <!-- TTS Mute/Unmute -->
+            <button id="ttsToggleBtn" onclick="toggleTTS()" title="Toggle Voice Output"
+                class="w-9 h-9 rounded-lg bg-emerald-950/80 border border-emerald-500/35 text-green-300 hover:bg-emerald-500/20 active:scale-95 transition flex items-center justify-center">
+                <i id="ttsIcon" class="fa-solid fa-volume-high text-sm"></i>
+            </button>
+
+            <!-- Clear Chat -->
+            <button id="clearChatBtn" onclick="clearChat()" title="Clear Conversation"
+                class="w-9 h-9 rounded-lg bg-emerald-950/80 border border-slate-700/80 text-slate-400 hover:text-rose-400 hover:border-rose-500/40 active:scale-95 transition flex items-center justify-center">
+                <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+
+            <!-- API Settings Button -->
+            <button id="settingsBtn" onclick="openSettingsModal()" title="Gemini API Key Settings"
+                class="w-9 h-9 rounded-lg bg-emerald-950/80 border border-emerald-500/35 text-green-300 hover:bg-emerald-500/20 active:scale-95 transition flex items-center justify-center">
+                <i class="fa-solid fa-gear text-sm"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== TOAST NOTIFICATION BANNER ==================== -->
+    <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-emerald-950/95 border border-green-400/50 text-green-200 text-xs font-medium shadow-[0_0_20px_rgba(34,197,94,0.3)] backdrop-blur-md transition-all whitespace-nowrap">
+        <span id="toastText"></span>
+    </div>
+
+    <!-- ==================== GEMINI API KEY SETTINGS MODAL ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-green-400/40 shadow-[0_0_30px_rgba(34,197,94,0.25)]">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-tech text-sm sm:text-base font-bold text-green-300 flex items-center gap-2">
+                    <i class="fa-solid fa-microchip"></i> ZINO AI BRAIN SETUP
+                </h2>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg bg-slate-900/80 text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-emerald-100/80 leading-relaxed mb-3">
+                Full AI responses (ChatGPT/Gemini jaisa dimaag) ke liye apna free <strong>Google Gemini API Key</strong> yahan paste karein. Yeh sirf aapke phone ke browser mein save rahega.
+            </p>
+            <div class="mb-3">
+                <label for="apiKeyInput" class="block text-[11px] font-semibold text-green-300 uppercase tracking-wider mb-1.5">Gemini API Key</label>
+                <input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIzaSy..."
+                    class="w-full bg-slate-950/90 text-emerald-50 placeholder-emerald-200/35 text-sm rounded-xl px-3.5 py-2.5 border border-emerald-500/40 focus:outline-none focus:border-green-400">
+            </div>
+            <div class="text-[11px] text-emerald-300/80 mb-4 flex items-center justify-between">
+                <span>Free key kahan se milegi?</span>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
+                    class="text-green-300 underline hover:text-green-200 font-medium">
+                    Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="saveApiKey()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-green-400 to-emerald-500 text-slate-950 font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition">
+                    Save &amp; Connect
+                </button>
+                <button onclick="clearApiKey()" class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 font-semibold text-xs hover:bg-rose-500/25 active:scale-95 transition">
+                    Remove
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== EXPORT / COPY CODE MODAL (MOBILE FALLBACK) ==================== -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-green-400/40 shadow-[0_0_30px_rgba(34,197,94,0.25)]">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="font-tech text-sm font-bold text-green-300 flex items-center gap-2">
+                    <i class="fa-solid fa-code"></i> SAVE ZINO TO PHONE
+                </h2>
+                <button onclick="closeExportModal()" class="w-8 h-8 rounded-lg bg-slate-900/80 text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-emerald-100/85 leading-relaxed mb-3">
+                Preview box direct download block karta hai. Niche <strong>Copy Full Code</strong> dabao, phir phone ke kisi bhi text/code editor (ya <strong>Acode / QuickEdit</strong> app) mein paste karke <code>zino.html</code> naam se save kar lo!
+            </p>
+            <textarea id="exportCodeArea" readonly rows="5"
+                class="w-full bg-slate-950/90 text-emerald-300/80 text-[10px] font-mono rounded-xl p-2.5 border border-emerald-500/35 mb-3 focus:outline-none select-all"></textarea>
+            <div class="flex items-center gap-2">
+                <button onclick="copyAppCode()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-green-400 to-emerald-500 text-slate-950 font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i> Copy Full Code
+                </button>
+                <button onclick="closeExportModal()" class="px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-emerald-500/30 text-emerald-200 font-semibold text-xs hover:bg-slate-700 active:scale-95 transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN WORKSPACE (ORB + CHAT) ==================== -->
+    <main class="flex-1 flex flex-col overflow-hidden relative max-w-2xl w-full mx-auto">
+
+        <!-- CENTERPIECE: INTERACTIVE ZINO ENERGY ORB WITH MASCOT -->
+        <section class="shrink-0 flex flex-col items-center justify-center pt-2.5 pb-1.5 px-4 relative">
+            <div id="orbContainer" onclick="handleOrbTap()" role="button" aria-label="Tap to speak or stop ZINO"
+                class="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center cursor-pointer group active:scale-95 transition-transform">
+                <!-- Canvas for Dynamic Neon-Green Sci-Fi Orb Rings -->
+                <canvas id="orbCanvas" class="w-full h-full block"></canvas>
+
+                <!-- Center ZINO Mascot Logo Overlay -->
+                <div id="orbMascotWrapper" class="absolute pointer-events-none w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center overflow-hidden mascot-idle">
+                    <!-- ZINO SVG or Uploaded PNG injected here -->
+                </div>
+            </div>
+
+            <!-- Live Status Indicator Pill -->
+            <div class="mt-0.5 flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/35 shadow-[0_0_12px_rgba(34,197,94,0.18)]">
+                <span id="statusDot" class="w-2 h-2 rounded-full bg-green-400"></span>
+                <span id="statusText" class="font-tech text-[10px] sm:text-[11px] tracking-widest uppercase text-green-300">READY — TAP ZINO TO SPEAK</span>
+            </div>
+        </section>
+
+        <!-- SCROLLABLE CONVERSATION LOG -->
+        <section id="chatLog" class="flex-1 overflow-y-auto chat-scroll px-3 sm:px-4 py-2 space-y-3 select-text">
+            <!-- Messages will be injected here dynamically -->
+        </section>
+
+        <!-- QUICK ACTION CHIPS -->
+        <section class="shrink-0 px-3 sm:px-4 pt-1.5 pb-1">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                <button onclick="triggerQuickAction('time')" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-500/30 text-xs text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5">
+                    <i class="fa-regular fa-clock text-green-400"></i> Time &amp; Date
+                </button>
+                <button onclick="triggerQuickAction('youtube')" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-500/30 text-xs text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-youtube text-rose-400"></i> Open YouTube
+                </button>
+                <button onclick="triggerQuickAction('google')" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-500/30 text-xs text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-google text-sky-400"></i> Google Search
+                </button>
+                <button onclick="triggerQuickAction('whatsapp')" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-500/30 text-xs text-emerald-200 hover:bg-emerald-500/20 active:scale-95 transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-whatsapp text-green-400"></i> WhatsApp Message
+                </button>
+                <button onclick="triggerQuickAction('clear')" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-950/85 border border-rose-500/30 text-xs text-rose-200 hover:bg-rose-500/20 active:scale-95 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can text-rose-400"></i> Clear Chat
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== BOTTOM CONTROL BAR ==================== -->
+    <footer class="glass-panel shrink-0 px-3 sm:px-4 py-2.5 border-t border-emerald-500/25 z-20">
+        <form id="chatForm" onsubmit="handleFormSubmit(event)" class="max-w-2xl mx-auto flex items-center gap-2">
+            <!-- Text Input -->
+            <div class="flex-1 relative">
+                <input id="userInput" type="text" autocomplete="off"
+                    placeholder="Command ZINO or ask anything..."
+                    class="w-full bg-slate-950/90 text-emerald-50 placeholder-emerald-200/40 text-sm rounded-2xl pl-4 pr-11 py-3 border border-emerald-500/35 focus:outline-none focus:border-green-400 focus:ring-1 focus:ring-green-400/50 transition">
+                <!-- Send Button -->
+                <button type="submit" id="sendBtn" aria-label="Send Message"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-emerald-500/20 text-green-300 hover:bg-green-400 hover:text-slate-950 active:scale-90 transition flex items-center justify-center">
+                    <i class="fa-solid fa-paper-plane text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Prominent Glowing Neon-Green Microphone Button -->
+            <button type="button" id="micBtn" onclick="toggleVoiceRecognition()" aria-label="Voice Command"
+                class="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-green-400 to-emerald-600 text-slate-950 shadow-[0_0_20px_rgba(34,197,94,0.5)] hover:brightness-110 active:scale-90 transition flex items-center justify-center">
+                <i id="micBtnIcon" class="fa-solid fa-microphone text-lg"></i>
+            </button>
+        </form>
+    </footer>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        /* ==========================================================================
+           1. ZINO ROBOT MASCOT INLINE SVG (DEFAULT LOGO)
+           ========================================================================== */
+        const DEFAULT_ZINO_SVG = `
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-[0_0_8px_rgba(74,222,128,0.5)]">
+            <defs>
+                <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fde047"/>
+                    <stop offset="55%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#d97706"/>
+                </linearGradient>
+                <linearGradient id="cyberBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <linearGradient id="visorDark" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#020617"/>
+                </linearGradient>
+                <radialGradient id="eyeGreen" cx="45%" cy="40%" r="55%">
+                    <stop offset="0%" stop-color="#bbf7d0"/>
+                    <stop offset="45%" stop-color="#4ade80"/>
+                    <stop offset="100%" stop-color="#16a34a"/>
+                </radialGradient>
+                <pattern id="scanlines" width="6" height="4" patternUnits="userSpaceOnUse">
+                    <line x1="0" y1="2" x2="6" y2="2" stroke="#052e16" stroke-width="0.9" opacity="0.45"/>
+                </pattern>
+            </defs>
+
+            <!-- Left & Right Cyber Antennae -->
+            <path d="M40 92 L28 48 L39 58 L48 86 Z" fill="url(#cyberBlue)" stroke="#09111f" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M160 92 L172 48 L161 58 L152 86 Z" fill="url(#cyberBlue)" stroke="#09111f" stroke-width="4" stroke-linejoin="round"/>
+
+            <!-- Side Headphones -->
+            <rect x="25" y="84" width="22" height="42" rx="10" fill="url(#goldGrad)" stroke="#09111f" stroke-width="4.5"/>
+            <rect x="31" y="94" width="8" height="22" rx="4" fill="#38bdf8"/>
+            <rect x="153" y="84" width="22" height="42" rx="10" fill="url(#goldGrad)" stroke="#09111f" stroke-width="4.5"/>
+            <rect x="161" y="94" width="8" height="22" rx="4" fill="#38bdf8"/>
+
+            <!-- Main Helmet Base -->
+            <ellipse cx="100" cy="112" rx="60" ry="56" fill="url(#goldGrad)" stroke="#09111f" stroke-width="5"/>
+
+            <!-- Blue Forehead Armor Plate -->
+            <path d="M52 88 Q100 54 148 88 L140 102 Q100 84 60 102 Z" fill="url(#cyberBlue)" stroke="#09111f" stroke-width="4" stroke-linejoin="round"/>
+
+            <!-- Spiked Golden Cyber Hair / Crest with Circuit Lines -->
+            <path d="M64 78 L58 38 L82 62 L94 22 L120 42 L112 66 L146 44 L132 76 Z" fill="url(#goldGrad)" stroke="#09111f" stroke-width="4.5" stroke-linejoin="round"/>
+            <!-- Glowing Blue Circuit Traces on Crest -->
+            <path d="M72 68 L69 50 M96 58 L98 34 L106 30 M116 64 L132 52" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <circle cx="69" cy="48" r="2.6" fill="#38bdf8"/>
+            <circle cx="107" cy="29" r="2.8" fill="#38bdf8"/>
+            <circle cx="133" cy="51" r="2.6" fill="#38bdf8"/>
+
+            <!-- Dark Cyber Visor -->
+            <path d="M50 96 Q100 82 150 96 L144 134 Q100 144 56 134 Z" fill="url(#visorDark)" stroke="#1e293b" stroke-width="4.5" stroke-linejoin="round"/>
+
+            <!-- Glowing Neon-Green Digital Eyes with Scanlines -->
+            <ellipse cx="78" cy="114" rx="14" ry="13" fill="url(#eyeGreen)"/>
+            <ellipse cx="78" cy="114" rx="14" ry="13" fill="url(#scanlines)"/>
+            <circle cx="73" cy="109" r="3.5" fill="#ffffff" opacity="0.9"/>
+
+            <ellipse cx="122" cy="114" rx="14" ry="13" fill="url(#eyeGreen)"/>
+            <ellipse cx="122" cy="114" rx="14" ry="13" fill="url(#scanlines)"/>
+            <circle cx="117" cy="109" r="3.5" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Silver Lower Faceplate -->
+            <path d="M62 135 Q100 144 138 135 L131 156 Q100 168 69 156 Z" fill="#e2e8f0" stroke="#09111f" stroke-width="4" stroke-linejoin="round"/>
+            <!-- Friendly Smile -->
+            <path d="M88 147 Q100 156 112 147" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <!-- Tiny Neon-Green Cheek Indicator Lights -->
+            <circle cx="72" cy="144" r="2.5" fill="#4ade80"/>
+            <circle cx="79" cy="146" r="2" fill="#4ade80"/>
+            <circle cx="128" cy="144" r="2.5" fill="#4ade80"/>
+            <circle cx="121" cy="146" r="2" fill="#4ade80"/>
+
+            <!-- Golden Chin Guard -->
+            <rect x="86" y="156" width="28" height="12" rx="5" fill="url(#goldGrad)" stroke="#09111f" stroke-width="3.5"/>
+        </svg>`;
+
+        const LOGO_STORAGE_KEY = 'zino_custom_logo_dataurl';
+
+        /* ==========================================================================
+           2. APPLICATION STATE & CONFIGURATION
+           ========================================================================== */
+        const apiKey = ""; // Leave blank; set your Gemini API key securely via Settings (Gear Icon)
+        const API_KEY_STORAGE_KEY = 'zino_gemini_api_key';
+        const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+
+        const state = {
+            mode: 'idle', // 'idle' | 'listening' | 'thinking' | 'speaking'
+            language: 'hinglish', // 'hinglish' | 'english'
+            ttsEnabled: true,
+            isProcessing: false,
+            chatHistory: [],
+            recognition: null,
+            speechSupported: false,
+            voices: [],
+            currentUtterance: null,
+            audioUnlocked: false,
+            audioCtx: null,
+            ttsKeepAlive: null,
+            ttsWatchdog: null,
+            ttsWarningShown: false
+        };
+
+        // DOM Elements
+        const orbCanvas = document.getElementById('orbCanvas');
+        const ctx = orbCanvas.getContext('2d');
+        const orbMascotWrapper = document.getElementById('orbMascotWrapper');
+        const headerLogoSlot = document.getElementById('headerLogoSlot');
+        const resetLogoBtn = document.getElementById('resetLogoBtn');
+        const logoFileInput = document.getElementById('logoFileInput');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const chatLog = document.getElementById('chatLog');
+        const userInput = document.getElementById('userInput');
+        const micBtn = document.getElementById('micBtn');
+        const micBtnIcon = document.getElementById('micBtnIcon');
+        const langLabel = document.getElementById('langLabel');
+        const ttsIcon = document.getElementById('ttsIcon');
+        const toastBanner = document.getElementById('toastBanner');
+        const toastText = document.getElementById('toastText');
+        const settingsModal = document.getElementById('settingsModal');
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const onlineDot = document.getElementById('onlineDot');
+        const connectionLabel = document.getElementById('connectionLabel');
+
+        /* ==========================================================================
+           2B. API KEY SETTINGS MODAL & STATUS
+           ========================================================================== */
+        function getActiveApiKey() {
+            const saved = localStorage.getItem(API_KEY_STORAGE_KEY);
+            return (saved && saved.trim()) ? saved.trim() : apiKey.trim();
+        }
+
+        function updateConnectionBadge() {
+            const hasKey = Boolean(getActiveApiKey());
+            if (hasKey) {
+                onlineDot.className = 'w-2 h-2 rounded-full bg-green-400 shadow-[0_0_8px_#4ade80]';
+                connectionLabel.textContent = 'AI ONLINE';
+            } else {
+                onlineDot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+                connectionLabel.textContent = 'SMART LOCAL MODE';
+            }
+        }
+
+        function openSettingsModal() {
+            apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+            settingsModal.classList.remove('hidden');
+            setTimeout(() => apiKeyInput.focus(), 50);
+        }
+
+        function closeSettingsModal() {
+            settingsModal.classList.add('hidden');
+        }
+
+        function saveApiKey() {
+            const key = apiKeyInput.value.trim();
+            if (!key) {
+                showToast('Kripya valid Gemini API Key paste karein.');
+                return;
+            }
+            localStorage.setItem(API_KEY_STORAGE_KEY, key);
+            updateConnectionBadge();
+            closeSettingsModal();
+            showToast('Gemini API Key save ho gaya! ZINO AI ready hai.');
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem(API_KEY_STORAGE_KEY);
+            apiKeyInput.value = '';
+            updateConnectionBadge();
+            closeSettingsModal();
+            showToast('API Key remove ho gaya. Smart Local Mode active hai.');
+        }
+
+        /* ==========================================================================
+           3. LOGO RENDERING & CUSTOM UPLOAD
+           ========================================================================== */
+        function setDynamicFavicon(href) {
+            const link = document.getElementById('dynamicFavicon');
+            if (link) link.href = href;
+        }
+
+        function renderLogos() {
+            const savedLogo = localStorage.getItem(LOGO_STORAGE_KEY);
+            if (savedLogo) {
+                const imgHtml = `<img src="${savedLogo}" alt="ZINO Logo" class="w-full h-full object-cover rounded-full">`;
+                headerLogoSlot.innerHTML = `<img src="${savedLogo}" alt="ZINO Logo" class="w-full h-full object-cover rounded-lg">`;
+                orbMascotWrapper.innerHTML = imgHtml;
+                resetLogoBtn.classList.remove('hidden');
+                resetLogoBtn.classList.add('flex');
+                setDynamicFavicon(savedLogo);
+            } else {
+                headerLogoSlot.innerHTML = DEFAULT_ZINO_SVG;
+                orbMascotWrapper.innerHTML = DEFAULT_ZINO_SVG;
+                resetLogoBtn.classList.add('hidden');
+                resetLogoBtn.classList.remove('flex');
+                const svgDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(DEFAULT_ZINO_SVG.trim());
+                setDynamicFavicon(svgDataUri);
+            }
+        }
+
+        function openLogoPicker() {
+            logoFileInput.click();
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Kripya ek valid image (PNG/JPG) select karein.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const dataUrl = e.target.result;
+                    localStorage.setItem(LOGO_STORAGE_KEY, dataUrl);
+                    renderLogos();
+                    showToast('ZINO logo successfully update ho gaya!');
+                } catch (err) {
+                    showToast('Image size thoda bada hai. Chhoti PNG/JPG try karein.');
+                }
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function resetLogoToDefault() {
+            localStorage.removeItem(LOGO_STORAGE_KEY);
+            renderLogos();
+            showToast('Default ZINO mascot logo restore ho gaya.');
+        }
+
+        /* ==========================================================================
+           4. CANVAS ANIMATED NEON-GREEN ZINO ENERGY ORB
+           ========================================================================== */
+        let orbTime = 0;
+
+        function resizeOrbCanvas() {
+            const container = document.getElementById('orbContainer');
+            if (!container) return;
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            orbCanvas.width = rect.width * dpr;
+            orbCanvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function drawOrb() {
+            const rect = orbCanvas.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const baseRadius = Math.min(w, h) * 0.30;
+
+            ctx.clearRect(0, 0, w, h);
+
+            let speed = 0.025;
+            let primaryColor = 'rgba(34, 197, 94,';
+            let secondaryColor = 'rgba(16, 185, 129,';
+
+            if (state.mode === 'listening') {
+                speed = 0.075;
+                primaryColor = 'rgba(0, 255, 136,';
+                secondaryColor = 'rgba(74, 222, 128,';
+            } else if (state.mode === 'thinking') {
+                speed = 0.11;
+                primaryColor = 'rgba(163, 230, 53,';
+                secondaryColor = 'rgba(16, 185, 129,';
+            } else if (state.mode === 'speaking') {
+                speed = 0.085;
+                primaryColor = 'rgba(74, 222, 128,';
+                secondaryColor = 'rgba(34, 211, 238,';
+            }
+
+            orbTime += speed;
+
+            // 1. Ambient outer glow
+            const pulse = Math.sin(orbTime * 1.5) * (state.mode === 'speaking' ? 10 : state.mode === 'listening' ? 8 : 4);
+            const grad = ctx.createRadialGradient(cx, cy, baseRadius * 0.4, cx, cy, baseRadius * 1.65 + pulse);
+            grad.addColorStop(0, `${primaryColor} 0.35)`);
+            grad.addColorStop(0.55, `${secondaryColor} 0.14)`);
+            grad.addColorStop(1, 'rgba(2, 10, 6, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius * 1.68 + pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Listening / Speaking dynamic ripple rings
+            if (state.mode === 'listening' || state.mode === 'speaking') {
+                for (let i = 0; i < 3; i++) {
+                    const phase = (orbTime * 0.6 + i * 0.33) % 1;
+                    const r = baseRadius * 0.95 + phase * (baseRadius * 0.72);
+                    const alpha = (1 - phase) * 0.6;
+                    ctx.strokeStyle = `${primaryColor} ${alpha.toFixed(2)})`;
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+
+            // 3. Outer HUD segmented rotating ring
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(orbTime * (state.mode === 'thinking' ? 1.4 : 0.35));
+            ctx.strokeStyle = `${primaryColor} 0.75)`;
+            ctx.lineWidth = 2.5;
+            const ringR = baseRadius * 1.24;
+            for (let i = 0; i < 4; i++) {
+                ctx.beginPath();
+                ctx.arc(0, 0, ringR, i * (Math.PI / 2) + 0.18, i * (Math.PI / 2) + 1.15);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 4. Counter-rotating inner tech ring
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-orbTime * (state.mode === 'thinking' ? 1.8 : 0.5));
+            ctx.strokeStyle = `${secondaryColor} 0.8)`;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.arc(0, 0, baseRadius * 1.06, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // 5. Core Energy Backdrop behind Mascot
+            const coreR = baseRadius * 0.90 + Math.sin(orbTime * 2) * (state.mode === 'speaking' ? 3.5 : 1.5);
+            const coreGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, coreR);
+            coreGrad.addColorStop(0, 'rgba(20, 83, 45, 0.45)');
+            coreGrad.addColorStop(0.75, `${primaryColor} 0.18)`);
+            coreGrad.addColorStop(1, `${secondaryColor} 0.48)`);
+
+            ctx.fillStyle = coreGrad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = `${primaryColor} 0.92)`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            requestAnimationFrame(drawOrb);
+        }
+
+        function handleOrbTap() {
+            unlockAudioEngine();
+            if (state.mode === 'speaking') {
+                stopSpeaking();
+                setMode('idle');
+                return;
+            }
+            if (state.mode === 'thinking') {
+                return;
+            }
+            toggleVoiceRecognition();
+        }
+
+        /* ==========================================================================
+           5. UI STATE & TOAST HELPERS
+           ========================================================================== */
+        function setMode(newMode, customText = null) {
+            state.mode = newMode;
+
+            orbMascotWrapper.classList.remove('mascot-idle', 'mascot-listening', 'mascot-thinking', 'mascot-speaking');
+            micBtn.classList.remove('mic-active', 'from-lime-300', 'to-green-500');
+            micBtn.classList.add('from-green-400', 'to-emerald-600');
+
+            if (newMode === 'idle') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-green-400';
+                statusText.textContent = customText || 'READY — TAP ZINO TO SPEAK';
+                orbMascotWrapper.classList.add('mascot-idle');
+                micBtnIcon.className = 'fa-solid fa-microphone text-lg';
+            } else if (newMode === 'listening') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-green-300 animate-ping';
+                statusText.textContent = customText || 'LISTENING... SPEAK NOW';
+                orbMascotWrapper.classList.add('mascot-listening');
+                micBtn.classList.remove('from-green-400', 'to-emerald-600');
+                micBtn.classList.add('mic-active', 'from-lime-300', 'to-green-500');
+                micBtnIcon.className = 'fa-solid fa-stop text-lg';
+            } else if (newMode === 'thinking') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-lime-400 animate-pulse';
+                statusText.textContent = customText || 'ZINO IS THINKING...';
+                orbMascotWrapper.classList.add('mascot-thinking');
+                micBtnIcon.className = 'fa-solid fa-microphone text-lg';
+            } else if (newMode === 'speaking') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-300 animate-pulse';
+                statusText.textContent = customText || 'SPEAKING — TAP ZINO TO STOP';
+                orbMascotWrapper.classList.add('mascot-speaking');
+                micBtnIcon.className = 'fa-solid fa-microphone text-lg';
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            toastText.textContent = msg;
+            toastBanner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastBanner.classList.add('hidden');
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           6. CHAT RENDERING
+           ========================================================================== */
+        function appendMessage(sender, text, actionButtons = []) {
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex flex-col ${sender === 'user' ? 'items-end' : 'items-start'}`;
+
+            const bubble = document.createElement('div');
+            if (sender === 'user') {
+                bubble.className = 'max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-gradient-to-br from-emerald-600/90 to-green-700/90 text-white text-sm shadow-md border border-green-400/35';
+            } else {
+                bubble.className = 'max-w-[85%] rounded-2xl rounded-bl-sm px-4 py-2.5 glass-panel text-emerald-50 text-sm shadow-md border border-emerald-500/30';
+            }
+
+            const formattedText = escapeHtml(text)
+                .replace(/\*\*(.*?)\*\*/g, '<strong class="text-green-300 font-semibold">$1</strong>')
+                .replace(/\n/g, '<br>');
+
+            const textEl = document.createElement('div');
+            textEl.className = 'leading-relaxed break-words';
+            textEl.innerHTML = formattedText;
+            bubble.appendChild(textEl);
+
+            if (actionButtons && actionButtons.length > 0) {
+                const btnContainer = document.createElement('div');
+                btnContainer.className = 'mt-2.5 flex flex-wrap gap-2';
+                actionButtons.forEach(btn => {
+                    if (btn.onClick) {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.onclick = btn.onClick;
+                        button.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-green-400/45 text-xs font-medium text-green-200 hover:bg-green-400/30 active:scale-95 transition';
+                        button.innerHTML = `<i class="${btn.icon || 'fa-solid fa-bolt'}"></i> ${escapeHtml(btn.label)}`;
+                        btnContainer.appendChild(button);
+                    } else if (btn.url) {
+                        const link = document.createElement('a');
+                        link.href = btn.url;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-green-400/45 text-xs font-medium text-green-200 hover:bg-green-400/30 active:scale-95 transition';
+                        link.innerHTML = `<i class="${btn.icon || 'fa-solid fa-arrow-up-right-from-square'}"></i> ${escapeHtml(btn.label)}`;
+                        btnContainer.appendChild(link);
+                    }
+                });
+                bubble.appendChild(btnContainer);
+            }
+
+            const metaRow = document.createElement('div');
+            metaRow.className = 'flex items-center gap-2 mt-1 px-1';
+
+            const timeStamp = document.createElement('span');
+            timeStamp.className = 'text-[10px] text-emerald-500/60';
+            const now = new Date();
+            timeStamp.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            metaRow.appendChild(timeStamp);
+
+            if (sender === 'ai') {
+                const replayBtn = document.createElement('button');
+                replayBtn.type = 'button';
+                replayBtn.title = 'Listen to ZINO';
+                replayBtn.className = 'text-[11px] text-green-400/80 hover:text-green-300 active:scale-90 transition flex items-center gap-1';
+                replayBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i> <span>Suno</span>';
+                replayBtn.onclick = () => {
+                    unlockAudioEngine();
+                    speakText(text, true);
+                };
+                metaRow.appendChild(replayBtn);
+            }
+
+            wrapper.appendChild(bubble);
+            wrapper.appendChild(metaRow);
+            chatLog.appendChild(wrapper);
+
+            chatLog.scrollTo({ top: chatLog.scrollHeight, behavior: 'smooth' });
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        /* ==========================================================================
+           7. SPEECH RECOGNITION (WEB SPEECH API - VOICE INPUT)
+           ========================================================================== */
+        function getAppHtmlString() {
+            const clone = document.documentElement.cloneNode(true);
+            const chatEl = clone.querySelector('#chatLog');
+            if (chatEl) chatEl.innerHTML = '';
+            const exportModalEl = clone.querySelector('#exportModal');
+            if (exportModalEl) exportModalEl.classList.add('hidden');
+            const exportAreaEl = clone.querySelector('#exportCodeArea');
+            if (exportAreaEl) exportAreaEl.textContent = '';
+            return '<!DOCTYPE html>\n' + clone.outerHTML;
+        }
+
+        function openExportModal() {
+            const modal = document.getElementById('exportModal');
+            const area = document.getElementById('exportCodeArea');
+            if (area) area.value = getAppHtmlString();
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            const modal = document.getElementById('exportModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function copyAppCode() {
+            try {
+                const code = getAppHtmlString();
+                const tempArea = document.createElement('textarea');
+                tempArea.value = code;
+                tempArea.style.position = 'fixed';
+                tempArea.style.top = '-9999px';
+                tempArea.style.left = '-9999px';
+                document.body.appendChild(tempArea);
+                tempArea.focus();
+                tempArea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(tempArea);
+                if (ok) {
+                    showToast('Poora ZINO code copy ho gaya! Ab zino.html mein paste karein.');
+                } else {
+                    openExportModal();
+                    showToast('Box mein tap karke Select All -> Copy karein.');
+                }
+            } catch (e) {
+                openExportModal();
+                showToast('Box mein tap karke code copy karein.');
+            }
+        }
+
+        function downloadAppHtml() {
+            try {
+                const htmlContent = getAppHtmlString();
+                const blob = new Blob([htmlContent], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'zino_assistant.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (_) {}
+
+            if (window.self !== window.top) {
+                openExportModal();
+                showToast('Preview download block karta hai — yahan se Code Copy karein!');
+            } else {
+                showToast('zino_assistant.html download ho gaya!');
+            }
+        }
+
+        function createRecognitionInstance() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                state.speechSupported = false;
+                return null;
+            }
+
+            state.speechSupported = true;
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.lang = state.language === 'hinglish' ? 'en-IN' : 'en-US';
+
+            let finalCaptured = '';
+            let lastInterim = '';
+
+            recognition.onstart = () => {
+                finalCaptured = '';
+                lastInterim = '';
+                setMode('listening');
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                if (interimTranscript.trim()) {
+                    lastInterim = interimTranscript.trim();
+                    statusText.textContent = `"${lastInterim}"`;
+                }
+
+                if (finalTranscript.trim()) {
+                    finalCaptured = finalTranscript.trim();
+                    lastInterim = '';
+                    userInput.value = '';
+                    processUserCommand(finalCaptured);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                const inIframe = window.self !== window.top;
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    if (inIframe) {
+                        showToast('Preview window mic ko block kar raha hai!');
+                        appendMessage('ai',
+                            'Is **Preview box** ke andar browser security ki wajah se **Microphone blocked** rehta hai. Mic chalane ke liye niche se **Copy Full Code** karein aur phone mein `zino.html` save karke **Chrome** mein kholein.',
+                            [
+                                { label: 'Copy Full Code', icon: 'fa-solid fa-copy text-green-300', onClick: copyAppCode },
+                                { label: 'Download HTML', icon: 'fa-solid fa-download text-emerald-300', onClick: downloadAppHtml }
+                            ]
+                        );
+                    } else {
+                        showToast('Mic permission blocked hai! Chrome ke lock/site settings mein Mic Allow karein.');
+                    }
+                } else if (event.error === 'no-speech') {
+                    showToast('Koi awaaz nahi sunayi di. Mic ke paas bolkar dobara try karein.');
+                } else if (event.error === 'audio-capture') {
+                    showToast('Microphone detect nahi hua. Check karein koi aur app mic use na kar raha ho.');
+                } else if (event.error === 'network') {
+                    showToast('Voice recognition ke liye internet connection chahiye.');
+                } else if (event.error !== 'aborted') {
+                    showToast(`Voice error: ${event.error}`);
+                }
+                setMode('idle');
+            };
+
+            recognition.onend = () => {
+                if (!finalCaptured && lastInterim) {
+                    const fallbackText = lastInterim;
+                    lastInterim = '';
+                    userInput.value = '';
+                    setMode('idle');
+                    processUserCommand(fallbackText);
+                    return;
+                }
+                if (state.mode === 'listening') setMode('idle');
+            };
+
+            return recognition;
+        }
+
+        function initSpeechRecognition() {
+            state.recognition = createRecognitionInstance();
+        }
+
+        function toggleVoiceRecognition() {
+            unlockAudioEngine();
+            stopSpeaking();
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Preview browser mein Mic support nahi hai — Chrome mein kholein!');
+                appendMessage('ai',
+                    'Is **Preview / App browser** mein Microphone (Speech-to-Text) available nahi hai. Mic aur Voice 100% chalane ke liye niche se **Copy Full Code** karein aur `zino.html` save karke **Google Chrome** mein kholein.',
+                    [
+                        { label: 'Copy Full Code', icon: 'fa-solid fa-copy text-green-300', onClick: copyAppCode },
+                        { label: 'Download HTML', icon: 'fa-solid fa-download text-emerald-300', onClick: downloadAppHtml }
+                    ]
+                );
+                return;
+            }
+
+            if (state.mode === 'listening') {
+                try {
+                    if (state.recognition) state.recognition.stop();
+                } catch (_) {}
+                setMode('idle');
+                return;
+            }
+
+            try {
+                if (state.recognition) {
+                    try { state.recognition.abort(); } catch (_) {}
+                }
+                state.recognition = createRecognitionInstance();
+                if (!state.recognition) return;
+                state.recognition.lang = state.language === 'hinglish' ? 'en-IN' : 'en-US';
+                playTone(620, 0.08);
+                state.recognition.start();
+            } catch (err) {
+                showToast('Mic start nahi ho saka. Browser mic permission check karein.');
+                setMode('idle');
+            }
+        }
+
+        /* ==========================================================================
+           8. TEXT-TO-SPEECH (VOICE OUTPUT - ANDROID & CHROME OPTIMIZED)
+           ========================================================================== */
+        function loadVoices() {
+            if (!('speechSynthesis' in window)) return;
+            try {
+                const available = window.speechSynthesis.getVoices();
+                if (available && available.length > 0) {
+                    state.voices = available;
+                }
+            } catch (_) {}
+        }
+
+        function initVoices() {
+            if (!('speechSynthesis' in window)) return;
+            loadVoices();
+            if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+                window.speechSynthesis.onvoiceschanged = loadVoices;
+            }
+        }
+
+        function playTone(freq = 520, duration = 0.07) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!state.audioCtx) state.audioCtx = new AudioCtx();
+                if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+                const osc = state.audioCtx.createOscillator();
+                const gain = state.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, state.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.06, state.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(state.audioCtx.destination);
+                osc.start();
+                osc.stop(state.audioCtx.currentTime + duration);
+            } catch (_) {}
+        }
+
+        function unlockAudioEngine() {
+            if (state.audioUnlocked) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    if (!state.audioCtx) state.audioCtx = new AudioCtx();
+                    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+                }
+                loadVoices();
+                state.audioUnlocked = true;
+            } catch (_) {}
+        }
+
+        function cleanTextForSpeech(text) {
+            return text
+                .replace(/[#*_`~>\[\]]/g, '')
+                .replace(/https?:\/\/\S+/g, 'link')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function pickBestVoice() {
+            if (!state.voices || state.voices.length === 0) return null;
+            const wantHinglish = state.language === 'hinglish';
+            const localVoices = state.voices.filter(v => v.localService);
+            const pool = localVoices.length > 0 ? localVoices : state.voices;
+
+            if (wantHinglish) {
+                return pool.find(v => v.lang === 'en-IN')
+                    || pool.find(v => v.lang === 'hi-IN')
+                    || pool.find(v => v.lang.startsWith('en-IN') || v.lang.startsWith('hi'))
+                    || pool.find(v => v.lang.startsWith('en'))
+                    || pool[0];
+            }
+            return pool.find(v => v.lang === 'en-US')
+                || pool.find(v => v.lang === 'en-GB')
+                || pool.find(v => v.lang.startsWith('en'))
+                || pool[0];
+        }
+
+        function speakText(text, forcePlay = false) {
+            if (!state.ttsEnabled && !forcePlay) {
+                setMode('idle');
+                return;
+            }
+
+            if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+                showToast('Is browser mein Voice Output supported nahi hai. Chrome mein kholein.');
+                setMode('idle');
+                return;
+            }
+
+            const cleaned = cleanTextForSpeech(text);
+            if (!cleaned) {
+                setMode('idle');
+                return;
+            }
+
+            const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+            if (wasBusy) {
+                stopSpeaking();
+            } else {
+                clearTimeout(state.ttsWatchdog);
+                clearInterval(state.ttsKeepAlive);
+            }
+
+            const runSpeak = () => {
+                try {
+                    loadVoices();
+                    const utterance = new SpeechSynthesisUtterance(cleaned);
+                    utterance.lang = state.language === 'hinglish' ? 'en-IN' : 'en-US';
+                    utterance.rate = 1.0;
+                    utterance.pitch = 1.0;
+                    utterance.volume = 1.0;
+
+                    const bestVoice = pickBestVoice();
+                    if (bestVoice) {
+                        utterance.voice = bestVoice;
+                        utterance.lang = bestVoice.lang;
+                    }
+
+                    state.currentUtterance = utterance;
+                    let hasStarted = false;
+
+                    utterance.onstart = () => {
+                        hasStarted = true;
+                        clearTimeout(state.ttsWatchdog);
+                        setMode('speaking');
+                    };
+
+                    utterance.onend = () => {
+                        clearTimeout(state.ttsWatchdog);
+                        clearInterval(state.ttsKeepAlive);
+                        state.currentUtterance = null;
+                        setMode('idle');
+                    };
+
+                    utterance.onerror = (e) => {
+                        clearTimeout(state.ttsWatchdog);
+                        clearInterval(state.ttsKeepAlive);
+                        state.currentUtterance = null;
+                        if (e.error !== 'interrupted' && e.error !== 'canceled') {
+                            showToast('Voice play nahi ho saki — Google Chrome mein open karein.');
+                        }
+                        setMode('idle');
+                    };
+
+                    window.speechSynthesis.speak(utterance);
+
+                    clearTimeout(state.ttsWatchdog);
+                    state.ttsWatchdog = setTimeout(() => {
+                        if (!hasStarted && !window.speechSynthesis.speaking) {
+                            setMode('idle');
+                            if (!state.ttsWarningShown) {
+                                state.ttsWarningShown = true;
+                                showToast('Preview box mein Voice blocked hai — Chrome mein kholein!');
+                                appendMessage('ai',
+                                    'Aapka **Preview / App WebView** browser ki voice (Text-to-Speech) ko block kar raha hai. ZINO ki asli awaaz aur mic 100% chalane ke liye niche se **Copy Full Code** karke **Google Chrome** mein open karein:',
+                                    [
+                                        { label: 'Copy Full Code', icon: 'fa-solid fa-copy text-green-300', onClick: copyAppCode },
+                                        { label: 'Download HTML', icon: 'fa-solid fa-download text-emerald-300', onClick: downloadAppHtml }
+                                    ]
+                                );
+                            }
+                        }
+                    }, 1600);
+                } catch (err) {
+                    setMode('idle');
+                }
+            };
+
+            if (wasBusy) {
+                setTimeout(runSpeak, 40);
+            } else {
+                runSpeak();
+            }
+        }
+
+        function stopSpeaking() {
+            clearTimeout(state.ttsWatchdog);
+            clearInterval(state.ttsKeepAlive);
+            state.currentUtterance = null;
+            if ('speechSynthesis' in window) {
+                try {
+                    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                        window.speechSynthesis.cancel();
+                    }
+                } catch (_) {}
+            }
+        }
+
+        /* ==========================================================================
+           9. SMART MOBILE LOCAL COMMANDS INTERCEPTOR
+           ========================================================================== */
+        function checkLocalCommands(rawText) {
+            const lower = rawText.toLowerCase().trim();
+
+            if (/\b(time|samay|kitne baje|date|tarikh|aaj kya din)\b/i.test(lower) && lower.length < 45) {
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                const reply = state.language === 'hinglish'
+                    ? `Abhi **${timeStr}** baj rahe hain, aur aaj **${dateStr}** hai, Sir.`
+                    : `It is currently **${timeStr}** on **${dateStr}**, Sir.`;
+                return { handled: true, reply, actions: [] };
+            }
+
+            if (/\b(youtube|yt)\b/i.test(lower) && /\b(open|kholo|play|chalao|search|dikhao)\b/i.test(lower)) {
+                const query = rawText
+                    .replace(/(open|kholo|play|chalao|search|dikhao|on|par|in|mein|youtube|yt)/gi, '')
+                    .trim();
+                const url = query
+                    ? `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+                    : `https://www.youtube.com`;
+                const reply = query
+                    ? (state.language === 'hinglish' ? `YouTube par **"${query}"** search karne ke liye link ready hai, Sir.` : `Here is the YouTube search for **"${query}"**, Sir.`)
+                    : (state.language === 'hinglish' ? `YouTube open karne ke liye niche tap karein, Sir.` : `Tap below to launch YouTube, Sir.`);
+                return {
+                    handled: true,
+                    reply,
+                    actions: [{ label: query ? `YouTube: ${query}` : 'Open YouTube', url, icon: 'fa-brands fa-youtube text-rose-400' }]
+                };
+            }
+
+            if (/\b(google)\b/i.test(lower) && /\b(search|karo|open|kholo|find|dhundo)\b/i.test(lower)) {
+                const query = rawText
+                    .replace(/(google|search|karo|open|kholo|find|dhundo|on|par|for|ke liye)/gi, '')
+                    .trim();
+                const url = query
+                    ? `https://www.google.com/search?q=${encodeURIComponent(query)}`
+                    : `https://www.google.com`;
+                const reply = query
+                    ? (state.language === 'hinglish' ? `Google par **"${query}"** search karne ka link ready hai.` : `Ready to search Google for **"${query}"**.`)
+                    : (state.language === 'hinglish' ? `Google open karne ke liye niche tap karein.` : `Tap below to open Google.`);
+                return {
+                    handled: true,
+                    reply,
+                    actions: [{ label: query ? `Google: ${query}` : 'Open Google', url, icon: 'fa-brands fa-google text-sky-400' }]
+                };
+            }
+
+            if (/\b(whatsapp)\b/i.test(lower) && /\b(open|kholo|message|bhejo|send)\b/i.test(lower)) {
+                const reply = state.language === 'hinglish'
+                    ? `WhatsApp open karne ke liye niche button par tap karein, Sir.`
+                    : `Tap the button below to launch WhatsApp, Sir.`;
+                return {
+                    handled: true,
+                    reply,
+                    actions: [{ label: 'Open WhatsApp', url: 'https://wa.me/', icon: 'fa-brands fa-whatsapp text-green-400' }]
+                };
+            }
+
+            const mathCandidate = lower.replace(/^(calculate|calc|solve|kitna hota hai|what is)\s*/i, '').replace(/x/g, '*').trim();
+            if (/^[\d\s+\-*/().%]+$/.test(mathCandidate) && /\d/.test(mathCandidate) && /[+\-*/%]/.test(mathCandidate)) {
+                try {
+                    const result = Function(`"use strict"; return (${mathCandidate})`)();
+                    if (typeof result === 'number' && isFinite(result)) {
+                        const rounded = Number.isInteger(result) ? result : Number(result.toFixed(4));
+                        const reply = state.language === 'hinglish'
+                            ? `Iska jawab **${rounded}** hai, Sir.`
+                            : `The answer is **${rounded}**, Sir.`;
+                        return { handled: true, reply, actions: [] };
+                    }
+                } catch (_) {}
+            }
+
+            if (/^(hi|hello|hey|hii+|namaste|namaskar|salam|yo|zino|hey zino|hi zino)[!.?]*$/i.test(lower)) {
+                const reply = state.language === 'hinglish'
+                    ? `Hello Sir! **ZINO** active hai. Boliye, aaj kya kaam karna hai?`
+                    : `Hello Sir! **ZINO** is online and ready. How can I assist you today?`;
+                return { handled: true, reply, actions: [] };
+            }
+
+            if (/\b(kaise ho|kya haal|how are you|sab theek)\b/i.test(lower) && lower.length < 40) {
+                const reply = state.language === 'hinglish'
+                    ? `Main bilkul fit aur 100% charged hoon, Sir! Aap kaise hain?`
+                    : `I am operating at 100% efficiency, Sir! How are you doing?`;
+                return { handled: true, reply, actions: [] };
+            }
+
+            if (/\b(who are you|tum kaun ho|apna naam|what is your name)\b/i.test(lower)) {
+                const reply = state.language === 'hinglish'
+                    ? `Main **ZINO** hoon—aapka personal AI voice assistant. Main aapke sawaalon ke jawab de sakta hoon, search kar sakta hoon, aur aapke daily tasks aasan bana sakta hoon.`
+                    : `I am **ZINO**, your personal AI voice assistant built to help with answers, quick searches, and everyday tasks.`;
+                return { handled: true, reply, actions: [] };
+            }
+
+            if (/\b(joke|chutkula|hasao)\b/i.test(lower) && lower.length < 35) {
+                const jokes = [
+                    'Teacher: "Beta, tum bade hokar kya banoge?" Student: "Sir, Wi-Fi router! Sab log mere aas-paas ghoomenge!"',
+                    'Ek programmer apni wife se bola: "Main market ja raha hoon, kuch laana hai?" Wife: "Ek bread le aana, aur agar ande dikhein toh 6 le aana." Programmer 6 bread le aaya!'
+                ];
+                const pick = jokes[Math.floor(Math.random() * jokes.length)];
+                return { handled: true, reply: pick, actions: [] };
+            }
+
+            return { handled: false };
+        }
+
+        /* ==========================================================================
+           10. GEMINI API INTEGRATION (FAST-FAIL + MODEL FALLBACK)
+           ========================================================================== */
+        async function callGeminiAPI(promptText) {
+            const activeKey = getActiveApiKey();
+            if (!activeKey) {
+                const noKeyErr = new Error('NO_API_KEY');
+                noKeyErr.code = 'NO_API_KEY';
+                throw noKeyErr;
+            }
+
+            const langDirective = state.language === 'hinglish'
+                ? 'Reply naturally in crisp, smart Hinglish (Hindi written in English script, matching the user tone) unless the user strictly speaks pure English.'
+                : 'Reply in crisp, smart, natural English.';
+
+            const systemInstruction = `You are ZINO, a sharp, friendly, futuristic personal AI voice assistant running on the user's phone. Keep your spoken answers concise, clear, and natural (2 to 4 short sentences unless detailed help is requested). ${langDirective}`;
+
+            state.chatHistory.push({ role: 'user', parts: [{ text: promptText }] });
+            if (state.chatHistory.length > 12) {
+                state.chatHistory = state.chatHistory.slice(-12);
+            }
+
+            const payload = {
+                contents: state.chatHistory,
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                }
+            };
+
+            let lastError = null;
+
+            for (const modelName of GEMINI_MODELS) {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
+
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                            if (!replyText) throw new Error('Empty response from Gemini');
+                            state.chatHistory.push({ role: 'model', parts: [{ text: replyText }] });
+                            return replyText;
+                        }
+
+                        if (response.status === 400 || response.status === 401 || response.status === 403) {
+                            const authErr = new Error('INVALID_API_KEY');
+                            authErr.code = 'INVALID_API_KEY';
+                            throw authErr;
+                        }
+
+                        if (response.status === 404) {
+                            lastError = new Error(`Model ${modelName} not found`);
+                            break;
+                        }
+
+                        lastError = new Error(`HTTP ${response.status}`);
+                        if (attempt === 0) {
+                            await new Promise(res => setTimeout(res, 1000));
+                        }
+                    } catch (error) {
+                        if (error.code === 'INVALID_API_KEY') {
+                            state.chatHistory.pop();
+                            throw error;
+                        }
+                        lastError = error;
+                        if (attempt === 0) {
+                            await new Promise(res => setTimeout(res, 800));
+                        }
+                    }
+                }
+            }
+
+            state.chatHistory.pop();
+            throw lastError || new Error('Connection failed');
+        }
+
+        /* ==========================================================================
+           11. CORE COMMAND PIPELINE & CONTROLS
+           ========================================================================== */
+        async function processUserCommand(text) {
+            if (!text || state.isProcessing) return;
+
+            stopSpeaking();
+            appendMessage('user', text);
+
+            const localResult = checkLocalCommands(text);
+            if (localResult.handled) {
+                appendMessage('ai', localResult.reply, localResult.actions);
+                speakText(localResult.reply);
+                return;
+            }
+
+            state.isProcessing = true;
+            setMode('thinking');
+            try {
+                const aiReply = await callGeminiAPI(text);
+                appendMessage('ai', aiReply);
+                speakText(aiReply);
+            } catch (err) {
+                if (err.code === 'NO_API_KEY') {
+                    const msg = state.language === 'hinglish'
+                        ? `Abhi **Gemini API Key** set nahi hai, isliye main sirf local commands (Time, YouTube, Google, Math, Jokes) chala pa raha hoon. Full AI dimaag on karne ke liye niche **API Key Setup** par tap karein!`
+                        : `No **Gemini API Key** is connected yet, so only local commands work right now. Tap **Setup API Key** below to unlock full AI responses!`;
+                    appendMessage('ai', msg, [
+                        { label: 'Setup Gemini API Key', icon: 'fa-solid fa-key text-green-300', onClick: openSettingsModal },
+                        { label: `Search Google`, url: `https://www.google.com/search?q=${encodeURIComponent(text)}`, icon: 'fa-brands fa-google text-sky-400' }
+                    ]);
+                    speakText(state.language === 'hinglish' ? 'Full AI ke liye kripya apna Gemini API key setup karein.' : 'Please set up your Gemini API key for full AI responses.');
+                } else if (err.code === 'INVALID_API_KEY') {
+                    const msg = state.language === 'hinglish'
+                        ? `Aapka **Gemini API Key** invalid ya expired lag raha hai. Kripya Settings mein jaakar sahi key paste karein.`
+                        : `Your **Gemini API Key** appears invalid. Please update it in Settings.`;
+                    appendMessage('ai', msg, [
+                        { label: 'Update API Key', icon: 'fa-solid fa-gear text-green-300', onClick: openSettingsModal }
+                    ]);
+                    setMode('idle');
+                } else {
+                    const errMsg = state.language === 'hinglish'
+                        ? 'Internet ya AI server se connect hone mein dikkat aa rahi hai. Kripya connection check karke dobara try karein.'
+                        : 'I had trouble reaching the AI server. Please check your internet connection and try again.';
+                    appendMessage('ai', errMsg);
+                    setMode('idle');
+                }
+            } finally {
+                state.isProcessing = false;
+            }
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            unlockAudioEngine();
+            const text = userInput.value.trim();
+            if (!text) return;
+            userInput.value = '';
+            processUserCommand(text);
+        }
+
+        function triggerQuickAction(type) {
+            unlockAudioEngine();
+            if (type === 'time') {
+                processUserCommand(state.language === 'hinglish' ? 'Abhi kya time aur date hai?' : 'What is the current time and date?');
+            } else if (type === 'google') {
+                userInput.value = 'Google search ';
+                userInput.focus();
+            } else if (type === 'youtube') {
+                userInput.value = 'Open YouTube ';
+                userInput.focus();
+            } else if (type === 'whatsapp') {
+                processUserCommand(state.language === 'hinglish' ? 'WhatsApp open karo' : 'Open WhatsApp');
+            } else if (type === 'clear') {
+                clearChat();
+            }
+        }
+
+        function toggleLanguage() {
+            state.language = state.language === 'hinglish' ? 'english' : 'hinglish';
+            langLabel.textContent = state.language === 'hinglish' ? 'Hinglish' : 'English';
+            showToast(`Language switched to ${langLabel.textContent}`);
+        }
+
+        function toggleTTS() {
+            unlockAudioEngine();
+            state.ttsEnabled = !state.ttsEnabled;
+            if (!state.ttsEnabled) {
+                stopSpeaking();
+                ttsIcon.className = 'fa-solid fa-volume-xmark text-sm text-slate-400';
+                showToast('Voice Output Muted');
+            } else {
+                ttsIcon.className = 'fa-solid fa-volume-high text-sm text-green-300';
+                showToast('Voice Output Enabled');
+                speakText(state.language === 'hinglish' ? 'Voice on ho gaya hai, Sir.' : 'Voice output enabled, Sir.', true);
+            }
+        }
+
+        function clearChat() {
+            stopSpeaking();
+            state.chatHistory = [];
+            chatLog.innerHTML = '';
+            showWelcomeMessage();
+            setMode('idle');
+            showToast('Conversation cleared');
+        }
+
+        function showWelcomeMessage() {
+            const welcome = state.language === 'hinglish'
+                ? 'Systems online! Main **ZINO** hoon, aapka personal AI voice assistant. ZINO orb par tap karke bolein ya niche type karein—aaj main aapki kya madad kar sakta hoon?'
+                : 'All systems online! I am **ZINO**, your personal AI voice assistant. Tap the ZINO orb to speak or type below—how can I help you today?';
+            appendMessage('ai', welcome);
+        }
+
+        /* ==========================================================================
+           12. INITIALIZATION
+           ========================================================================== */
+        window.addEventListener('resize', resizeOrbCanvas);
+
+        window.onload = function () {
+            renderLogos();
+            updateConnectionBadge();
+            resizeOrbCanvas();
+            drawOrb();
+            initVoices();
+            initSpeechRecognition();
+            showWelcomeMessage();
+            setMode('idle');
+            document.addEventListener('pointerdown', unlockAudioEngine, { once: true });
+        };
+    </script>
+</body>
+</html>
+```
